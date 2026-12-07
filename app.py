@@ -1,4 +1,5 @@
 
+from collections import Counter
 import random
 import time
 
@@ -7,21 +8,50 @@ from supabase import create_client
 
 
 # ==========================================
-# PAGE CONFIGURATION
+# config
 # ==========================================
 
 st.set_page_config(
-    page_title="Card Guessing Game",
+    page_title="Up the River",
     page_icon="🃏",
-    layout="centered"
+    layout="wide"
 )
 
-st.title("🃏 Card Guessing Game")
-st.write("Make four correct guesses in a row to win!")
+# ==========================================
+# styles, buttons and animations
+# ==========================================
+st.markdown("""<style>
+.stApp {background-color:#081c14; background-image: radial-gradient(ellipse at top,#234b35 0%,transparent 65%), repeating-linear-gradient(45deg,transparent 0 28px,#ffffff06 28px 29px); color:#f4ead2;}
+.stApp [data-testid="stHeader"] {background:transparent;}
+.stApp .block-container {max-width:950px;}
+.stApp h1,.stApp h2,.stApp h3 {color:#e6c47e; font-family:Georgia,serif;}
+.stApp p,.stApp label,.stApp [data-testid="stMetricValue"] {color:#f4ead2;}
+.stApp .stButton button {background:#173b29;color:#f5dfaa;border:1px solid #b79b5b;border-radius:10px;min-height:44px;}
+.stApp .stButton button:hover {background:#345a40;color:white;border-color:#f4d58a;}
+.stApp [data-baseweb="tab"] {color:#e6c47e;}
+.hero {text-align:center;font: bold clamp(28px,5vw,48px) Georgia;color:#e6c47e;letter-spacing:3px;}
+.subtitle {text-align:center;color:#d6c8a5;letter-spacing:2px;margin-bottom:20px;}
+.card-table {position:relative;overflow:hidden;background:radial-gradient(ellipse,#287b50,#0b4029);border:12px solid #68402a;outline:2px solid #bd9656;box-shadow:inset 0 0 0 2px #d0b16a,inset 0 0 35px #0008,0 12px 24px #0006;border-radius:40px;padding:28px 18px;margin:16px 3px 24px;}
+.table-title {text-align:center;color:#e6c47e;letter-spacing:3px;font: bold 14px Georgia;margin-bottom:24px;}
+.card-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,2vw,20px);max-width:620px;margin:auto;}
+.slot {position:relative;aspect-ratio:2/3;border:2px dashed #d6e4d188;border-radius:9px;display:grid;place-items:center;color:#ffffff55;font: bold clamp(18px,4vw,36px) Georgia;}
+.slot-label {text-align:center;color:#e5d6ad;font-size:clamp(8px,1.6vw,12px);margin-top:10px;}
+.playing-card {position:absolute;inset:-2px;background:#fffdf5;border:1px solid #ddd5c7;border-radius:9px;box-shadow:3px 5px 8px #0006;font-family:Georgia,serif;display:grid;place-items:center;}
+.corner {position:absolute;top:6%;left:9%;font-size:clamp(12px,2.5vw,24px);line-height:1; text-align:center;}
+.corner.bottom {top:auto;left:auto;bottom:6%;right:9%;transform:rotate(180deg);}
+.pip {font-size:clamp(24px,6vw,65px);}
+.dealt {animation:deal .35s ease-out both;}
+.flying {animation:fly .65s ease-in both;animation-delay:var(--delay);}
+.victory {animation:glow 1s ease-in-out 3 alternate;}
+@keyframes deal {from {transform:translateY(-65px) rotate(-12deg);opacity:0;}to {transform:none;opacity:1;}}
+@keyframes fly {0%,20% {transform:none;opacity:1;}100% {transform:translate(var(--dx),-350px) rotate(var(--spin));opacity:0;}}
+@keyframes glow {to {box-shadow:0 0 28px #e6c47e;}}
+@media(prefers-reduced-motion:reduce){.dealt,.flying,.victory {animation:none;}}
+</style><div class="hero">♠ UP THE RIVER ♠</div><div class="subtitle">FOUR CARDS · FOUR GUESSES</div>""",unsafe_allow_html=True)
 
 
 # ==========================================
-# SUPABASE CONNECTION
+# SUPABASE 
 # ==========================================
 
 @st.cache_resource
@@ -33,7 +63,7 @@ def get_database():
 
 
 # ==========================================
-# CARD SETTINGS
+# CARD STUFF
 # ==========================================
 
 SUITS = ["Hearts", "Diamonds", "Clubs", "Spades"]
@@ -83,35 +113,21 @@ def card_text(card):
     )
 
 
-def display_card(card):
-    color = (
-        "#dc2626"
-        if card["color"] == "Red"
-        else "#111827"
-    )
-
-    st.markdown(
-        f"""
-        <div style="
-            display:inline-block;
-            background:white;
-            color:{color};
-            border:2px solid #cccccc;
-            border-radius:12px;
-            padding:18px;
-            margin:5px;
-            min-width:100px;
-            text-align:center;
-            font-size:22px;
-            font-weight:bold;
-        ">
-            {card_name(card["value"])}
-            <br>
-            {SYMBOLS[card["suit"]]}
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+# Render all four slots, including empty positions and animated cards.
+def render_table(cards, mode, flying=False, won=False, deal=False):
+    labels = ["COLOR", "HIGH / LOW", "INSIDE / OUT", "SUIT"]
+    slots = []
+    for i, label in enumerate(labels):
+        face = ""
+        if i < len(cards):
+            card = cards[i]
+            value = {1:"A",11:"J",12:"Q",13:"K"}.get(card["value"], str(card["value"]))
+            suit = SYMBOLS[card["suit"]]
+            color = "#b91c2b" if card["color"] == "Red" else "#17221d"
+            animation = "flying" if flying else ("dealt" if deal and i == len(cards)-1 else "")
+            face = f'<div class="playing-card {animation}" style="color:{color};--dx:{(i-1.5)*160}px;--spin:{(i-1.5)*110}deg;--delay:{i*0.07}s"><div class="corner">{value}<br>{suit}</div><div class="pip">{suit}</div><div class="corner bottom">{value}<br>{suit}</div></div>'
+        slots.append(f'<div><div class="slot">{i+1}{face}</div><div class="slot-label">{label}</div></div>')
+    return f'<div class="card-table {"victory" if won else ""}"><div class="table-title">♣ {mode.upper()} MODE ♦</div><div class="card-grid">{"".join(slots)}</div></div>'
 
 
 # ==========================================
@@ -122,6 +138,8 @@ def new_game_state():
     return {
         "deck": create_deck(),
         "cards": [],
+        "discarded": [],
+        "deal": False,
         "round": 1,
         "failed_attempts": 0,
         "started_at": None,
@@ -208,18 +226,27 @@ def load_scores(mode):
         )
 
         if mode == "classic":
-            query = query.order(
-                "failed_attempts",
-                desc=False
-            )
-        else:
-            query = query.order(
-                "completion_time",
-                desc=False
-            )
-
-        response = query.limit(20).execute()
-        return response.data
+            # Read every completed classic game, not just the first 20.
+            rows = []
+            offset = 0
+            while True:
+                batch = (db.table("game_scores").select("player_name")
+                         .eq("game_mode", "classic").order("created_at")
+                         .order("player_name").range(offset, offset + 499).execute().data)
+                if not batch:
+                    break
+                rows.extend(batch)
+                offset += len(batch)
+            counts = Counter()
+            names = {}
+            for row in rows:
+                name = row["player_name"].strip()
+                key = name.casefold()
+                counts[key] += 1
+                names.setdefault(key, name)
+            return [{"player_name": names[key], "wins": count}
+                    for key, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:20]]
+        return query.order("completion_time", desc=False).limit(20).execute().data
 
     except Exception as error:
         st.error(f"Could not load leaderboard: {error}")
@@ -227,7 +254,7 @@ def load_scores(mode):
 
 
 # ==========================================
-# CHECK GUESSES
+# GUESSING
 # ==========================================
 
 def make_guess(mode, guess):
@@ -287,6 +314,7 @@ def make_guess(mode, guess):
         correct = guess == card["suit"]
 
     game["cards"].append(card)
+    game["deal"] = True
 
     # ======================================
     # CORRECT GUESS
@@ -326,6 +354,7 @@ def make_guess(mode, guess):
         )
         game["message_type"] = "error"
 
+        game["discarded"] = game["cards"].copy()
         reset_attempt(game)
 
 
@@ -335,11 +364,13 @@ def make_guess(mode, guess):
 
 def show_game(mode):
     game = st.session_state[f"{mode}_game"]
+    game.setdefault("discarded", [])
+    game.setdefault("deal", False)
 
     if mode == "classic":
         st.header("Classic Mode")
         st.write(
-            "Win with as few failed attempts as possible."
+            "Complete four guesses to earn a win. Collect as many wins as possible."
         )
 
     else:
@@ -352,11 +383,29 @@ def show_game(mode):
     st.divider()
 
     # --------------------------------------
-    # WIN SCREEN
+    # ANIMATIONS
+    # --------------------------------------
+    table = st.empty()
+    if game["discarded"]:
+        animation_status = st.empty()
+        animation_status.error(game["message"])
+        table.markdown(render_table(game["discarded"], mode), unsafe_allow_html=True)
+        time.sleep(0.65)
+        table.markdown(render_table(game["discarded"], mode, flying=True), unsafe_allow_html=True)
+        time.sleep(0.95)
+        game["discarded"] = []
+        animation_status.empty()
+    table.markdown(render_table(game["cards"], mode, won=game["won"], deal=game["deal"]), unsafe_allow_html=True)
+    game["deal"] = False
+
+    # --------------------------------------
+    # IF YOU WIN
     # --------------------------------------
 
     if game["won"]:
         st.success("🏆 Congratulations! You won!")
+        if not game["saved"]:
+            st.balloons()
 
         if mode == "classic":
             st.metric(
@@ -433,21 +482,6 @@ def show_game(mode):
             st.error(game["message"])
         else:
             st.success(game["message"])
-
-    # --------------------------------------
-    # DISPLAY DRAWN CARDS
-    # --------------------------------------
-
-    if game["cards"]:
-        st.subheader("Cards Drawn")
-
-        columns = st.columns(4)
-
-        for i, card in enumerate(game["cards"]):
-            with columns[i]:
-                display_card(card)
-
-    st.divider()
 
     # --------------------------------------
     # ROUND 1
@@ -601,7 +635,7 @@ def show_leaderboards():
     st.subheader("Classic Mode Leaderboard")
 
     st.caption(
-        "Ranked by fewest failed attempts."
+        "Ranked by total wins (all saved Classic Mode victories)."
     )
 
     classic_scores = load_scores("classic")
@@ -615,9 +649,7 @@ def show_leaderboards():
             rows.append({
                 "Rank": rank,
                 "Player": score["player_name"],
-                "Failed Attempts": (
-                    score["failed_attempts"]
-                )
+                "Wins": score["wins"]
             })
 
         st.dataframe(
