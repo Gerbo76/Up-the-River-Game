@@ -12,7 +12,3 @@ People who are in need of some quick entertainment.
 - added classic mode
 - added timed mode
 
-# Planned Features
-- play against computer mode
-- more professional look
-- switch classic mode leaderboard from failed attempts to number of wins
