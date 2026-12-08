@@ -8,7 +8,7 @@ The objective of the game is to make a sequence of guesses to correctly predict 
 People who are in need of some quick entertainment.
 
 # Updates
-- added leaderboard
-- added classic mode
-- added timed mode
+- updated appearance
+- leaderboard rework
+- animation visuals
 
